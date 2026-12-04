@@ -71,7 +71,9 @@ def fingerprint(value):
 
 
 def is_placeholder(value):
-    return bool(PLACEHOLDER.search(value)) or value == "user:pass" or len(set(value)) == 1
+    # A bracketed value is another hook's marker, such as [REDACTED], not a secret (#22).
+    bracketed = value.startswith("[") and value.endswith("]")
+    return bool(PLACEHOLDER.search(value)) or value == "user:pass" or len(set(value)) == 1 or bracketed
 
 
 def is_fixture_path(path):
@@ -533,6 +535,8 @@ def test():
     stripe = fake("stripe")
     check("not placeholder, key with xxxx inside", not is_placeholder(stripe[:12] + "XXXX" + stripe[16:]))
     check("placeholder, run of x", is_placeholder(stripe[:8] + "x" * 24))
+    marked = "postgres://user:" + "[" + "REDACTED" + "]" + "@localhost/db"
+    check("upstream marker is not a url password", find(marked) == [] and redact(marked)[0] == marked)
     check("key with xxxx inside still found", [f.kind for f in find(stripe[:12] + "XxXx" + stripe[16:])] == ["stripe"])
     check("fixture path", is_fixture_path("/repo/tests/fixtures/keys.txt"))
     check("fixture example env", is_fixture_path("/repo/.env.example"))

@@ -193,6 +193,9 @@ def _numbers(text):
             if 13 <= len(d) <= 19 and CARD_PREFIX.match(d) and _luhn(d) and not _nik(d):
                 yield "card", m.start(), m.end()
         for m in ACCOUNT.finditer(text, s, e):
+            # One repeated digit, like 000000000000, is a placeholder account id (#22).
+            if len(set(re.sub(r"\D", "", m.group()))) == 1:
+                continue
             if ACCOUNT_NEAR.search(text[max(0, m.start() - 40):m.start()]):
                 yield "account", m.start(), m.end()
 
@@ -322,6 +325,8 @@ def test():
     check("no value left", not any(x in new for x in v.values()) and "orgx" not in new)
     check("pairs map tokens back", all(pairs[f.token] in text for f in found))
     check("rest kept", new.startswith("contact [email: k") and new.endswith(" team"))
+    zero = "arn:aws:secretsmanager:reg1:" + "0" * 12 + ":secret:app-db"
+    check("all-zero account kept", tokenize(zero, cfg, key)[0] == zero)
 
     for clean in ('user_email = row["email"]', "phone_number = models.CharField(max_length=20)",
                   "requests==2.31.0", "release v1.2.3.4", "order 4111111111111112", "ts 1731400000000",
